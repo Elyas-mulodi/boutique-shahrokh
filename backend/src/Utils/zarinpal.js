@@ -8,7 +8,8 @@ const START_PAY_URL = env.ZARINPAL_SANDBOX
   : "https://www.zarinpal.com/pg/StartPay";
 
 // مبلغ‌های سایت همیشه تومانه؛ تبدیل به واحد درگاه فقط همین‌جا انجام میشه
-export const toGatewayAmount = (toman) => (env.ZARINPAL_AMOUNT_UNIT === "rial" ? toman * 10 : toman);
+export const toGatewayAmount = (toman) =>
+  env.ZARINPAL_AMOUNT_UNIT === "rial" ? toman * 10 : toman;
 export const fromGatewayAmount = (value) =>
   env.ZARINPAL_AMOUNT_UNIT === "rial" ? Math.round(Number(value) / 10) : Number(value);
 
@@ -26,7 +27,13 @@ async function post(endpoint, body) {
   }
 
   try {
-    return await response.json();
+    const json = await response.json();
+
+    if (!response.ok) {
+      throw new Error(`HTTP_ERROR:${response.status}`);
+    }
+
+    return json;
   } catch {
     throw new Error("BAD_RESPONSE");
   }
