@@ -1,59 +1,85 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  X,
-  Shirt,
-  LayoutGrid,
-  ShoppingBag,
-  User,
-  Package,
-  Headphones,
-  LogOut,
-  ChevronDown,
-  Phone,
-} from "lucide-react";
+import { X, ChevronDown, ArrowLeft, LogOut, Phone } from "lucide-react";
+
 import ErrorState from "../ErrorState";
 import { fetchCategories } from "../../redux/slices/categorySlice";
 import { STORE } from "../../constants/storeInfo";
+
 const panelVariants = {
   hidden: { x: "100%" },
   visible: {
     x: 0,
     transition: {
       type: "spring",
-      stiffness: 300,
-      damping: 32,
+      stiffness: 320,
+      damping: 34,
       when: "beforeChildren",
-      staggerChildren: 0.05,
+      staggerChildren: 0.045,
     },
   },
-  exit: { x: "100%", transition: { duration: 0.25, ease: "easeIn" } },
+  exit: {
+    x: "100%",
+    transition: { duration: 0.22, ease: "easeIn" },
+  },
 };
 
 const itemVariants = {
-  hidden: { opacity: 0, x: 24 },
-  visible: { opacity: 1, x: 0 },
+  hidden: { opacity: 0, x: 20 },
+  visible: {
+    opacity: 1,
+    x: 0,
+    transition: { duration: 0.3, ease: "easeOut" },
+  },
 };
 
-function MenuLink({ to, icon: Icon, children, onClick, badge = 0 }) {
+// آکاردئون سبک، بدون انیمیشن مستقیم height
+function Collapse({ open, children }) {
+  return (
+    <div
+      className={`grid transition-[grid-template-rows] duration-300 ease-out ${
+        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+      }`}
+    >
+      <div
+        className={`min-h-0 overflow-hidden transition-opacity duration-300 ${
+          open ? "opacity-100" : "opacity-0"
+        }`}
+        aria-hidden={!open}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function BigLink({ to, children, onClick, badge = 0 }) {
   return (
     <motion.div variants={itemVariants}>
       <Link
         to={to}
         onClick={onClick}
-        className="flex items-center justify-between py-3.5 border-b border-ink/10 text-ink font-body"
+        className="group flex min-h-[60px] items-center justify-between gap-3 border-b border-ink/10 py-3 text-ink active:bg-ink/5"
       >
-        <span className="flex items-center gap-3">
-          <Icon size={19} className="text-ink/50" />
+        <span className="font-heading text-2xl leading-none sm:text-3xl">
           {children}
         </span>
-        {badge > 0 && (
-          <span className="bg-blue text-paper text-[11px] min-w-5 h-5 px-1.5 rounded-full flex items-center justify-center font-bold">
-            {badge.toLocaleString("fa-IR")}
-          </span>
-        )}
+
+        <span className="flex items-center gap-2">
+          {badge > 0 && (
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue px-1.5 font-body text-[11px] font-bold text-paper">
+              {badge.toLocaleString("fa-IR")}
+            </span>
+          )}
+
+          <ArrowLeft
+            size={18}
+            className="text-ink/30 transition-transform duration-300 [@media(hover:hover)]:group-hover:-translate-x-1"
+          />
+        </span>
       </Link>
     </motion.div>
   );
@@ -62,270 +88,330 @@ function MenuLink({ to, icon: Icon, children, onClick, badge = 0 }) {
 function MobileMenu({
   open,
   onClose,
-  categories,
+  categories = [],
   categoriesStatus,
   user,
   cartCount,
   onLogout,
 }) {
   const dispatch = useDispatch();
+
   const [catsOpen, setCatsOpen] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
 
-  // جلوگیری از اسکرول صفحه پشت منو
+  // قفل اسکرول صفحه پشت منو
   useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
+    if (!open) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, [open]);
 
+  // بستن منو با کلید Escape
   useEffect(() => {
-    if (!open) {
+    if (!open) return;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onClose]);
+
+  // ریست آکاردئون‌ها بعد از بسته شدن منو
+  useEffect(() => {
+    if (open) return;
+
+    const timeoutId = setTimeout(() => {
       setCatsOpen(false);
       setExpandedId(null);
-    }
+    }, 300);
+
+    return () => clearTimeout(timeoutId);
   }, [open]);
 
   const isLoading =
     categoriesStatus === "loading" || categoriesStatus === "idle";
 
-  return (
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <>
+          {/* بک‌دراپ */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-ink/50 z-40 md:hidden"
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[60] bg-ink/50 md:hidden"
             onClick={onClose}
+            aria-hidden="true"
           />
 
+          {/* پنل منوی موبایل */}
           <motion.aside
             variants={panelVariants}
             initial="hidden"
             animate="visible"
             exit="exit"
-            className="fixed top-0 right-0 h-full w-[88%] max-w-sm bg-paper z-50 md:hidden flex flex-col"
+            role="dialog"
+            aria-modal="true"
+            aria-label="منوی اصلی"
+            className="fixed right-0 top-0 z-[61] flex h-[100dvh] w-full max-w-[420px] flex-col bg-paper md:hidden"
             style={{
               paddingTop: "env(safe-area-inset-top, 0px)",
               paddingBottom: "env(safe-area-inset-bottom, 0px)",
             }}
           >
-            <div className="flex items-center justify-between px-5 h-16 border-b border-ink/10 flex-shrink-0">
-              <span className="font-heading text-ink text-lg">بوتیک شاهرخ</span>
+            {/* سربرگ */}
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-ink/10 px-5">
+              <div className="flex flex-col leading-none">
+                <span className="font-heading text-lg text-ink">
+                  بوتیک شاهرخ
+                </span>
+
+                <span
+                  dir="ltr"
+                  className="mt-1.5 text-right font-body text-[8px] tracking-[0.45em] text-ink/40"
+                >
+                  MENU
+                </span>
+              </div>
+
               <button
+                type="button"
                 onClick={onClose}
                 aria-label="بستن منو"
-                className="text-ink"
+                className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-ink active:bg-ink/5"
               >
                 <X size={24} />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4">
-              {/* بلوک کاربر */}
-              <motion.div variants={itemVariants} className="mb-4">
+            {/* محتوای منو */}
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-5">
+              {/* اطلاعات کاربر */}
+              <motion.div variants={itemVariants} className="mb-5">
                 {user ? (
-                  <div className="flex items-center gap-3 bg-ink/5 rounded-2xl p-4">
-                    <div className="w-11 h-11 rounded-full bg-ink text-paper flex items-center justify-center font-heading font-bold flex-shrink-0">
+                  <Link
+                    to="/profile"
+                    onClick={onClose}
+                    className="flex items-center gap-3 rounded-2xl bg-ink/5 p-4 active:bg-ink/10"
+                  >
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink font-heading font-bold text-paper">
                       {user.name?.[0] || "؟"}
                     </div>
-                    <div className="min-w-0">
-                      <p className="font-body font-bold text-ink text-sm truncate">
+
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-body text-sm font-bold text-ink">
                         {user.name}
                       </p>
+
                       <p
-                        className="font-body text-ink/50 text-xs mt-0.5"
+                        className="mt-0.5 font-body text-xs text-ink/50"
                         dir="ltr"
                       >
                         {user.phone}
                       </p>
                     </div>
-                  </div>
+
+                    <ArrowLeft
+                      size={16}
+                      className="shrink-0 text-ink/30"
+                    />
+                  </Link>
                 ) : (
                   <Link
                     to="/account"
                     onClick={onClose}
-                    className="block text-center bg-ink text-paper font-body font-bold py-3 rounded-full hover:bg-blue transition-colors"
+                    className="block rounded-full bg-ink py-3.5 text-center font-body text-sm font-bold text-paper transition-colors active:bg-blue"
                   >
                     ورود / ثبت‌نام
                   </Link>
                 )}
               </motion.div>
 
-              <MenuLink to="/products" icon={Shirt} onClick={onClose}>
-                همه محصولات
-              </MenuLink>
+              {/* ناوبری اصلی */}
+              <nav>
+                <BigLink to="/products" onClick={onClose}>
+                  همه محصولات
+                </BigLink>
 
-              {/* دسته‌بندی‌ها - آکاردئون */}
-              <motion.div
-                variants={itemVariants}
-                className="border-b border-ink/10"
-              >
-                <button
-                  onClick={() => setCatsOpen((v) => !v)}
-                  aria-expanded={catsOpen}
-                  className="w-full flex items-center justify-between py-3.5 text-ink font-body"
+                {/* دسته‌بندی‌ها */}
+                <motion.div
+                  variants={itemVariants}
+                  className="border-b border-ink/10"
                 >
-                  <span className="flex items-center gap-3">
-                    <LayoutGrid size={19} className="text-ink/50" />
-                    دسته‌بندی‌ها
-                  </span>
-                  <motion.span
-                    animate={{ rotate: catsOpen ? 180 : 0 }}
-                    transition={{ duration: 0.2 }}
+                  <button
+                    type="button"
+                    onClick={() => setCatsOpen((previous) => !previous)}
+                    aria-expanded={catsOpen}
+                    className="flex min-h-[60px] w-full items-center justify-between gap-3 py-3 text-ink active:bg-ink/5"
                   >
-                    <ChevronDown size={17} className="text-ink/50" />
-                  </motion.span>
-                </button>
-
-                <AnimatePresence initial={false}>
-                  {catsOpen && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.25 }}
-                      className="overflow-hidden"
+                    <span
+                      className={`font-heading text-2xl leading-none transition-colors sm:text-3xl ${
+                        catsOpen ? "text-blue" : ""
+                      }`}
                     >
-                      <div className="pb-3 pr-8">
-                        {isLoading ? (
-                          <div className="space-y-3 py-2 animate-pulse">
-                            {Array.from({ length: 4 }).map((_, i) => (
-                              <div
-                                key={i}
-                                className="h-4 bg-ink/10 rounded w-1/2"
-                              />
-                            ))}
-                          </div>
-                        ) : categoriesStatus === "failed" ? (
-                          <ErrorState
-                            message="خطا در دریافت دسته‌بندی‌ها"
-                            onRetry={() => dispatch(fetchCategories())}
-                          />
-                        ) : (
-                          categories.map((cat) => (
-                            <div key={cat._id}>
-                              <div className="flex items-center justify-between">
+                      دسته‌بندی‌ها
+                    </span>
+
+                    <ChevronDown
+                      size={20}
+                      className={`transition-transform duration-300 ${
+                        catsOpen ? "rotate-180 text-blue" : "text-ink/40"
+                      }`}
+                    />
+                  </button>
+
+                  <Collapse open={catsOpen}>
+                    <div className="pb-4 pr-4">
+                      {isLoading ? (
+                        <div className="animate-pulse space-y-3 py-2">
+                          {Array.from({ length: 4 }).map((_, index) => (
+                            <div
+                              key={index}
+                              className="h-4 w-1/2 rounded bg-ink/10"
+                            />
+                          ))}
+                        </div>
+                      ) : categoriesStatus === "failed" ? (
+                        <ErrorState
+                          message="خطا در دریافت دسته‌بندی‌ها"
+                          onRetry={() => dispatch(fetchCategories())}
+                        />
+                      ) : (
+                        categories.map((cat) => {
+                          const hasKids = cat.children?.length > 0;
+                          const expanded = expandedId === cat._id;
+
+                          return (
+                            <div
+                              key={cat._id}
+                              className="border-t border-ink/5 first:border-t-0"
+                            >
+                              <div className="flex items-center">
                                 <Link
                                   to={`/category/${cat.slug}`}
                                   onClick={onClose}
-                                  className="flex-1 py-2.5 text-sm font-body text-ink/80"
+                                  className="flex min-h-11 flex-1 items-center font-body text-[15px] text-ink active:text-blue"
                                 >
                                   {cat.name}
                                 </Link>
-                                {cat.children?.length > 0 && (
+
+                                {hasKids && (
                                   <button
+                                    type="button"
                                     onClick={() =>
                                       setExpandedId(
-                                        expandedId === cat._id ? null : cat._id,
+                                        expanded ? null : cat._id
                                       )
                                     }
                                     aria-label={`زیردسته‌های ${cat.name}`}
-                                    className="p-2 text-ink/40"
+                                    aria-expanded={expanded}
+                                    className="flex h-11 w-11 items-center justify-center text-ink/40 active:text-blue"
                                   >
-                                    <motion.span
-                                      className="block"
-                                      animate={{
-                                        rotate:
-                                          expandedId === cat._id ? 180 : 0,
-                                      }}
-                                      transition={{ duration: 0.2 }}
-                                    >
-                                      <ChevronDown size={15} />
-                                    </motion.span>
+                                    <ChevronDown
+                                      size={16}
+                                      className={`transition-transform duration-300 ${
+                                        expanded ? "rotate-180" : ""
+                                      }`}
+                                    />
                                   </button>
                                 )}
                               </div>
 
-                              <AnimatePresence initial={false}>
-                                {expandedId === cat._id &&
-                                  cat.children?.length > 0 && (
-                                    <motion.div
-                                      initial={{ height: 0, opacity: 0 }}
-                                      animate={{ height: "auto", opacity: 1 }}
-                                      exit={{ height: 0, opacity: 0 }}
-                                      transition={{ duration: 0.2 }}
-                                      className="overflow-hidden pr-4"
-                                    >
-                                      {cat.children.map((child) => (
-                                        <Link
-                                          key={child._id}
-                                          to={`/category/${child.slug}`}
-                                          onClick={onClose}
-                                          className="block py-2 text-sm font-body text-ink/50"
-                                        >
-                                          {child.name}
-                                        </Link>
-                                      ))}
-                                    </motion.div>
-                                  )}
-                              </AnimatePresence>
+                              {hasKids && (
+                                <Collapse open={expanded}>
+                                  <div className="mb-2 mr-1 border-r border-ink/10 pr-4">
+                                    {cat.children.map((child) => (
+                                      <Link
+                                        key={child._id}
+                                        to={`/category/${child.slug}`}
+                                        onClick={onClose}
+                                        tabIndex={expanded ? 0 : -1}
+                                        className="flex min-h-10 items-center font-body text-sm text-ink/55 active:text-blue"
+                                      >
+                                        {child.name}
+                                      </Link>
+                                    ))}
+                                  </div>
+                                </Collapse>
+                              )}
                             </div>
-                          ))
-                        )}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </motion.div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </Collapse>
+                </motion.div>
 
-              <MenuLink
-                to="/cart"
-                icon={ShoppingBag}
-                badge={cartCount}
-                onClick={onClose}
-              >
-                سبد خرید
-              </MenuLink>
+                <BigLink
+                  to="/cart"
+                  badge={cartCount}
+                  onClick={onClose}
+                >
+                  سبد خرید
+                </BigLink>
 
-              {user && (
-                <>
-                  <MenuLink to="/profile" icon={User} onClick={onClose}>
-                    حساب کاربری
-                  </MenuLink>
-                  <MenuLink
+                {user && (
+                  <BigLink
                     to="/profile?tab=orders"
-                    icon={Package}
                     onClick={onClose}
                   >
                     سفارش‌های من
-                  </MenuLink>
-                </>
-              )}
+                  </BigLink>
+                )}
 
-              <MenuLink to="/contact" icon={Headphones} onClick={onClose}>
-                پشتیبانی
-              </MenuLink>
+                <BigLink to="/contact" onClick={onClose}>
+                  پشتیبانی
+                </BigLink>
+              </nav>
             </div>
 
-            <div className="px-5 py-4 border-t border-ink/10 flex-shrink-0 space-y-3">
+            {/* پایین منو */}
+            <div className="flex shrink-0 items-center justify-between gap-4 border-t border-ink/10 px-5 py-3">
               <a
                 href={`tel:${STORE.phone}`}
-                className="flex items-center gap-2 text-sm text-ink/60 font-body"
+                className="flex min-h-11 items-center gap-2 font-body text-sm text-ink/60 active:text-blue"
               >
                 <Phone size={15} />
                 <span dir="ltr">{STORE.phoneDisplay}</span>
               </a>
+
               {user && (
                 <button
+                  type="button"
                   onClick={() => {
                     onLogout();
                     onClose();
                   }}
-                  className="flex items-center gap-2 text-sm font-body text-red-500"
+                  className="flex min-h-11 items-center gap-2 font-body text-sm text-red-500"
                 >
                   <LogOut size={16} />
-                  خروج از حساب
+                  خروج
                 </button>
               )}
             </div>
           </motion.aside>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 

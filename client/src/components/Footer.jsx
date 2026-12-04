@@ -56,7 +56,7 @@ function Footer() {
   const hasSocial = STORE.instagram || STORE.telegram;
 
   return (
-    <footer className="bg-ink text-paper mt-16">
+    <footer className="bg-ink text-paper">
       <div className="max-w-7xl mx-auto px-4 py-12 grid grid-cols-2 md:grid-cols-4 gap-8">
         {/* درباره */}
         <motion.div

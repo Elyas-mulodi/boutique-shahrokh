@@ -1,59 +1,88 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 
 function AuthBanner({ mode, onSwitch }) {
   const isLogin = mode === "login";
   const [imgError, setImgError] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   return (
     <motion.div
       layout
       transition={{ type: "spring", stiffness: 260, damping: 30 }}
       style={{ order: isLogin ? 2 : 1 }}
-      className="relative hidden md:flex md:w-2/5 overflow-hidden bg-ink"
+      className="relative hidden overflow-hidden bg-ink md:flex md:w-2/5"
     >
-      {/* پس‌زمینه: عکس اگه بود، وگرنه گرادینت + شکل‌های دکوراتیو */}
+      {/* پس‌زمینه: عکس اگر بود، وگرنه بافت پارچه‌ی ساده */}
       {!imgError ? (
-        <img
-          src="/assets/auth-banner.jpg"
-          alt="بوتیک شاهرخ"
-          onError={() => setImgError(true)}
-          className="absolute inset-0 w-full h-full object-cover opacity-60"
-        />
-      ) : (
         <>
-          <div className="absolute inset-0 bg-gradient-to-br from-ink via-blue/30 to-ink" />
-          <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-blue/20 blur-3xl" />
-          <div className="absolute -bottom-24 -left-10 w-64 h-64 rounded-full bg-paper/10 blur-3xl" />
+          <img
+            src="/assets/auth-banner.jpg"
+            alt=""
+            aria-hidden="true"
+            onError={() => setImgError(true)}
+            className="absolute inset-0 h-full w-full object-cover opacity-60"
+          />
+          <div className="absolute inset-0 bg-ink/50" />
         </>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              "repeating-linear-gradient(45deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 7px), repeating-linear-gradient(-45deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 7px)",
+          }}
+        />
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/20 to-ink/40" />
 
-      {/* محتوا - وسط‌چین عمودی، نه ته صفحه */}
-      <div className="relative z-10 flex flex-col items-center justify-center text-center px-10 w-full">
+      <div className="relative z-10 flex w-full justify-center">
         <motion.div
           key={mode}
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
+          initial={reduceMotion ? false : { rotate: isLogin ? -7 : 7 }}
+          animate={{ rotate: 0 }}
+          transition={{ type: "spring", stiffness: 55, damping: 5, mass: 1.2 }}
+          style={{ transformOrigin: "50% 0%" }}
+          className="flex flex-col items-center"
         >
-          <span className="font-heading text-paper/90 text-2xl font-bold block mb-4">بوتیک شاهرخ</span>
+          {/* نخ: تا داخل سوراخ برچسب ادامه دارد */}
+          <div
+            aria-hidden="true"
+            className="relative z-10 -mb-[27px] h-[calc(16vh+27px)] w-px bg-paper/70"
+          />
 
-          <h2 className="font-heading text-paper text-2xl font-bold">
-            {isLogin ? "خوش برگشتی" : "به ما بپیوند"}
-          </h2>
-          <p className="font-body text-paper/70 text-sm mt-3 max-w-xs mx-auto">
-            {isLogin
-              ? "برای ادامه خرید و پیگیری سفارش‌هات وارد حساب کاربری‌ت شو."
-              : "با ساخت حساب کاربری، جدیدترین کالکشن‌ها و تخفیف‌ها رو از دست نده."}
-          </p>
+          {/* برچسب */}
+          <div className="relative w-64 bg-paper px-6 pb-9 pt-14 text-center text-ink [clip-path:polygon(14%_0,86%_0,100%_5%,100%_100%,0_100%,0_5%)]">
+            <span
+              aria-hidden="true"
+              className="absolute left-1/2 top-5 h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-ink"
+            />
+            {/* بخیه‌ی دور برچسب */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-2.5 bottom-2.5 top-10 border border-t-0 border-dashed border-ink/25"
+            />
 
-          <button
-            onClick={() => onSwitch(isLogin ? "register" : "login")}
-            className="mt-6 border border-paper/40 rounded-full px-6 py-2.5 text-sm font-body text-paper hover:bg-paper hover:text-ink transition-colors"
-          >
-            {isLogin ? "ساخت حساب کاربری جدید" : "ورود به حساب موجود"}
-          </button>
+            <p className="relative font-heading text-sm text-ink/60">بوتیک شاهرخ</p>
+
+            <h2 className="relative mt-5 font-heading text-2xl font-bold leading-snug">
+              {isLogin ? "خوش برگشتی" : "به ما بپیوند"}
+            </h2>
+
+            <p className="relative mx-auto mt-3 max-w-[14rem] font-body text-sm leading-7 text-ink/65">
+              {isLogin
+                ? "برای ادامه‌ی خرید و پیگیری سفارش‌هات وارد شو."
+                : "با ساخت حساب، تازه‌ترین کالکشن‌ها و تخفیف‌ها رو از دست نده."}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => onSwitch(isLogin ? "register" : "login")}
+              className="relative mt-7 rounded-full bg-ink px-6 py-2.5 font-body text-sm text-paper transition-colors hover:bg-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+            >
+              {isLogin ? "ساخت حساب جدید" : "ورود به حساب موجود"}
+            </button>
+          </div>
         </motion.div>
       </div>
     </motion.div>
