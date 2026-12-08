@@ -1,23 +1,32 @@
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { useNavigate, useLocation } from "react-router-dom";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { loginUser } from "../../redux/slices/authSlice";
-import { useLocation } from "react-router-dom";
+import { Field, SubmitButton, toEnglishDigits } from "./AuthParts";
 
 function LoginForm({ onForgotPassword }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
+  const reduceMotion = useReducedMotion();
+
   const { status, error } = useSelector((state) => state.auth);
   const [form, setForm] = useState({ phone: "", password: "" });
-  const location = useLocation();
+  const [showPassword, setShowPassword] = useState(false);
+  const [done, setDone] = useState(false);
+
   const from = location.state?.from;
   const redirectTo = from ? from.pathname + from.search : "/";
+  const loading = status === "loading";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const result = await dispatch(loginUser(form));
-    if (loginUser.fulfilled.match(result)) navigate("/");
+    if (loginUser.fulfilled.match(result)) {
+      setDone(true);
+      setTimeout(() => navigate(redirectTo, { replace: true }), reduceMotion ? 0 : 600);
+    }
   };
 
   return (
@@ -27,52 +36,69 @@ function LoginForm({ onForgotPassword }) {
       exit={{ opacity: 0, x: -12 }}
       transition={{ duration: 0.3 }}
       onSubmit={handleSubmit}
-      className="space-y-5"
+      className="space-y-8"
     >
-      <div>
-        <label className="block font-body text-sm text-ink/70 mb-1.5">
-          شماره موبایل
-        </label>
-        <input
-          type="tel"
-          required
-          value={form.phone}
-          onChange={(e) => setForm({ ...form, phone: e.target.value })}
-          placeholder="09xxxxxxxxx"
-          className="w-full border border-ink/15 rounded-xl px-4 py-3 font-body text-ink outline-none focus:border-blue transition-colors"
-          dir="ltr"
+      <Field
+        id="login-phone"
+        label="شماره موبایل"
+        type="tel"
+        dir="ltr"
+        inputMode="numeric"
+        autoComplete="tel"
+        placeholder="09xxxxxxxxx"
+        value={form.phone}
+        onChange={(e) => setForm({ ...form, phone: toEnglishDigits(e.target.value) })}
+      />
+
+      <Field
+        id="login-password"
+        label="رمز عبور"
+        type={showPassword ? "text" : "password"}
+        dir="ltr"
+        autoComplete="current-password"
+        value={form.password}
+        onChange={(e) => setForm({ ...form, password: e.target.value })}
+        trailing={
+          <button
+            type="button"
+            onClick={() => setShowPassword((s) => !s)}
+            className="font-body text-xs text-ink/50 transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none"
+          >
+            {showPassword ? "پنهان" : "نمایش"}
+          </button>
+        }
+      />
+
+      <AnimatePresence initial={false}>
+        {error && (
+          <motion.p
+            role="alert"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden font-body text-sm text-red-600"
+          >
+            {error}
+          </motion.p>
+        )}
+      </AnimatePresence>
+
+      <div className="space-y-5">
+        <SubmitButton
+          loading={loading}
+          done={done}
+          idle="ورود"
+          busy="در حال ورود…"
+          success="خوش آمدید"
         />
+        <button
+          type="button"
+          onClick={onForgotPassword}
+          className="font-body text-xs text-ink/55 underline decoration-ink/25 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink focus-visible:text-ink focus-visible:outline-none"
+        >
+          رمز عبور را فراموش کرده‌اید؟
+        </button>
       </div>
-
-      <div>
-        <label className="block font-body text-sm text-ink/70 mb-1.5">
-          رمز عبور
-        </label>
-        <input
-          type="password"
-          required
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-          className="w-full border border-ink/15 rounded-xl px-4 py-3 font-body text-ink outline-none focus:border-blue transition-colors"
-        />
-      </div>
-
-      {error && <p className="text-sm font-body text-red-500">{error}</p>}
-
-      <button
-        type="submit"
-        disabled={status === "loading"}
-        className="w-full bg-ink text-paper font-body font-bold py-3.5 rounded-full hover:bg-blue transition-colors disabled:opacity-50"
-      >
-        {status === "loading" ? "در حال ورود..." : "ورود"}
-      </button>
-      <button
-        type="button"
-        onClick={onForgotPassword}
-        className="w-full text-center text-sm font-body text-ink/50 hover:text-blue transition-colors"
-      >
-        رمز عبور را فراموش کرده‌اید؟
-      </button>
     </motion.form>
   );
 }

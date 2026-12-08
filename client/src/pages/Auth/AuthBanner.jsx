@@ -1,8 +1,25 @@
 import { useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { Arrow } from "./AuthParts.jsx";
+
+const COPY = {
+  login: {
+    index: "۰۱",
+    title: "خوش برگشتید",
+    text: "سفارش‌ها و علاقه‌مندی‌های شما همین‌جا منتظر است.",
+    cta: "حساب ندارید؟ ساخت حساب",
+  },
+  register: {
+    index: "۰۲",
+    title: "به ما بپیوندید",
+    text: "تازه‌ترین کالکشن‌ها و تخفیف‌ها را زودتر از همه ببینید.",
+    cta: "حساب دارید؟ ورود",
+  },
+};
 
 function AuthBanner({ mode, onSwitch }) {
   const isLogin = mode === "login";
+  const c = COPY[mode];
   const [imgError, setImgError] = useState(false);
   const reduceMotion = useReducedMotion();
 
@@ -13,7 +30,6 @@ function AuthBanner({ mode, onSwitch }) {
       style={{ order: isLogin ? 2 : 1 }}
       className="relative hidden overflow-hidden bg-ink md:flex md:w-2/5"
     >
-      {/* پس‌زمینه: عکس اگر بود، وگرنه بافت پارچه‌ی ساده */}
       {!imgError ? (
         <>
           <img
@@ -21,9 +37,9 @@ function AuthBanner({ mode, onSwitch }) {
             alt=""
             aria-hidden="true"
             onError={() => setImgError(true)}
-            className="absolute inset-0 h-full w-full object-cover opacity-60"
+            className="absolute inset-0 h-full w-full object-cover opacity-70 grayscale contrast-110"
           />
-          <div className="absolute inset-0 bg-ink/50" />
+          <div className="absolute inset-0 bg-ink/45" />
         </>
       ) : (
         <div
@@ -31,59 +47,51 @@ function AuthBanner({ mode, onSwitch }) {
           className="absolute inset-0"
           style={{
             backgroundImage:
-              "repeating-linear-gradient(45deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 7px), repeating-linear-gradient(-45deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 7px)",
+              "repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 64px)",
           }}
         />
       )}
 
-      <div className="relative z-10 flex w-full justify-center">
-        <motion.div
-          key={mode}
-          initial={reduceMotion ? false : { rotate: isLogin ? -7 : 7 }}
-          animate={{ rotate: 0 }}
-          transition={{ type: "spring", stiffness: 55, damping: 5, mass: 1.2 }}
-          style={{ transformOrigin: "50% 0%" }}
-          className="flex flex-col items-center"
-        >
-          {/* نخ: تا داخل سوراخ برچسب ادامه دارد */}
-          <div
-            aria-hidden="true"
-            className="relative z-10 -mb-[27px] h-[calc(16vh+27px)] w-px bg-paper/70"
-          />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-6 border border-paper/15"
+      />
 
-          {/* برچسب */}
-          <div className="relative w-64 bg-paper px-6 pb-9 pt-14 text-center text-ink [clip-path:polygon(14%_0,86%_0,100%_5%,100%_100%,0_100%,0_5%)]">
-            <span
-              aria-hidden="true"
-              className="absolute left-1/2 top-5 h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-ink"
-            />
-            {/* بخیه‌ی دور برچسب */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-2.5 bottom-2.5 top-10 border border-t-0 border-dashed border-ink/25"
-            />
+      <div className="relative z-10 flex w-full items-center justify-center px-16 text-paper">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={mode}
+            initial={{ opacity: 0, y: reduceMotion ? 0 : 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: reduceMotion ? 0 : -8 }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.4,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="text-center"
+          >
+            <span className="font-body text-xs tracking-[0.3em] text-paper/45">
+              {c.index}
+            </span>
 
-            <p className="relative font-heading text-sm text-ink/60">بوتیک شاهرخ</p>
-
-            <h2 className="relative mt-5 font-heading text-2xl font-bold leading-snug">
-              {isLogin ? "خوش برگشتی" : "به ما بپیوند"}
+            <h2 className="mt-8 font-heading text-5xl leading-snug">
+              {c.title}
             </h2>
 
-            <p className="relative mx-auto mt-3 max-w-[14rem] font-body text-sm leading-7 text-ink/65">
-              {isLogin
-                ? "برای ادامه‌ی خرید و پیگیری سفارش‌هات وارد شو."
-                : "با ساخت حساب، تازه‌ترین کالکشن‌ها و تخفیف‌ها رو از دست نده."}
+            <p className="mx-auto mt-5 max-w-xs font-body text-sm leading-7 text-paper/65">
+              {c.text}
             </p>
 
             <button
               type="button"
               onClick={() => onSwitch(isLogin ? "register" : "login")}
-              className="relative mt-7 rounded-full bg-ink px-6 py-2.5 font-body text-sm text-paper transition-colors hover:bg-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+              className="group mt-12 inline-flex items-center gap-3 border-b border-paper/35 pb-2 font-body text-sm transition-colors hover:border-paper focus-visible:border-paper focus-visible:outline-none"
             >
-              {isLogin ? "ساخت حساب جدید" : "ورود به حساب موجود"}
+              {c.cta}
+              <Arrow className="transition-transform duration-300 group-hover:-translate-x-1.5" />
             </button>
-          </div>
-        </motion.div>
+          </motion.div>
+        </AnimatePresence>
       </div>
     </motion.div>
   );

@@ -12,53 +12,10 @@ const TABS = [
 ];
 
 const COPY = {
-  login: {
-    title: "به حساب‌تان وارد شوید",
-    hint: "سفارش‌ها و علاقه‌مندی‌هایتان همان‌جا منتظر است.",
-  },
-  register: {
-    title: "حساب جدید بسازید",
-    hint: "با شماره موبایل، در چند ثانیه.",
-  },
-  forgot: {
-    title: "بازیابی رمز عبور",
-    hint: "شماره موبایل‌تان را وارد کنید تا رمز را عوض کنیم.",
-  },
+  login: { title: "ورود", hint: "برای پیگیری سفارش‌ها وارد حساب خود شوید." },
+  register: { title: "حساب جدید", hint: "فقط شماره موبایل و یک رمز عبور." },
+  forgot: { title: "بازیابی رمز عبور", hint: "شماره موبایل خود را وارد کنید." },
 };
-
-function HangTag() {
-  return (
-    <svg
-      width="22"
-      height="28"
-      viewBox="0 0 22 28"
-      fill="none"
-      aria-hidden="true"
-      className="text-ink"
-    >
-      <path
-        d="M4 8.5 11 3l7 5.5V25a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 25V8.5Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <circle
-        cx="11"
-        cy="9.5"
-        r="1.6"
-        stroke="currentColor"
-        strokeWidth="1.4"
-      />
-      <path
-        d="M8 17h6M8 21h4"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeDasharray="2 2.5"
-      />
-    </svg>
-  );
-}
 
 function AuthPage() {
   const [mode, setMode] = useState("login"); // login | register | forgot
@@ -72,92 +29,106 @@ function AuthPage() {
         layout
         transition={{ type: "spring", stiffness: 260, damping: 30 }}
         style={{ order: mode === "register" ? 2 : 1 }}
-        className="flex w-full items-center justify-center px-6 py-12 md:w-3/5 md:px-16"
+        className="flex w-full flex-col px-6 py-8 md:w-3/5 md:px-16"
       >
-        <div className="w-full max-w-sm">
+        <header className="flex items-center justify-between">
+          <Link to="/" className="font-heading text-lg text-ink">
+            بوتیک شاهرخ
+          </Link>
           <Link
             to="/"
-            className="mb-10 flex items-center justify-center gap-2.5 md:justify-start"
-            aria-label="بوتیک شاهرخ، بازگشت به صفحه اصلی"
+            className="font-body text-xs text-ink/55 transition-colors hover:text-ink"
           >
-            <HangTag />
-            <span className="font-heading text-xl text-ink">بوتیک شاهرخ</span>
+            بازگشت به فروشگاه
           </Link>
+        </header>
 
-          {showTabs && (
-            <div
-              role="tablist"
-              aria-label="ورود یا ثبت‌نام"
-              className="mb-9 flex gap-8"
-            >
-              {TABS.map((t) => {
-                const active = mode === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setMode(t.id)}
-                    className={`relative pb-3 font-heading text-2xl transition-colors duration-300 focus-visible:outline-none focus-visible:text-blue ${
-                      active ? "text-ink" : "text-ink/35 hover:text-ink/60"
-                    }`}
-                  >
-                    {t.label}
-                    {active && (
-                      <motion.span
-                        layoutId="authThread"
-                        aria-hidden="true"
-                        className="absolute bottom-0 right-0 h-[2px] w-full rounded-full bg-blue"
-                        transition={
-                          reduceMotion
-                            ? { duration: 0 }
-                            : { type: "spring", stiffness: 380, damping: 34 }
-                        }
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+        <main className="flex flex-1 items-center">
+          <div className="mx-auto w-full max-w-sm py-12">
+            {showTabs && (
+              <div
+                role="tablist"
+                aria-label="ورود یا ثبت‌نام"
+                className="mb-12 flex items-center gap-4"
+              >
+                {TABS.map((t, i) => {
+                  const active = mode === t.id;
+                  return (
+                    <div key={t.id} className="flex items-center gap-4">
+                      {i > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className="h-3 w-px bg-ink/20"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setMode(t.id)}
+                        className={`relative pb-1.5 font-body text-sm transition-colors duration-300 focus-visible:outline-none focus-visible:text-ink ${
+                          active ? "text-ink" : "text-ink/40 hover:text-ink/70"
+                        }`}
+                      >
+                        {t.label}
+                        {active && (
+                          <motion.span
+                            layoutId="authUnderline"
+                            aria-hidden="true"
+                            className="absolute bottom-0 right-0 h-px w-full bg-ink"
+                            transition={
+                              reduceMotion
+                                ? { duration: 0 }
+                                : {
+                                    type: "spring",
+                                    stiffness: 420,
+                                    damping: 38,
+                                  }
+                            }
+                          />
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={mode + "-copy"}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: reduceMotion ? 0 : 0.2 }}
-              className="mb-8"
-            >
-              {!showTabs && (
-                <h1 className="mb-2 font-heading text-2xl text-ink">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={mode + "-head"}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.22 }}
+                className="mb-10"
+              >
+                <h1 className="font-heading text-4xl leading-tight text-ink">
                   {COPY[mode].title}
                 </h1>
-              )}
-              <p className="font-body text-sm leading-7 text-ink/60">
-                {COPY[mode].hint}
-              </p>
-            </motion.div>
-          </AnimatePresence>
+                <p className="mt-3 font-body text-sm leading-7 text-ink/55">
+                  {COPY[mode].hint}
+                </p>
+              </motion.div>
+            </AnimatePresence>
 
-          <AnimatePresence mode="wait">
-            {mode === "login" && (
-              <LoginForm
-                key="login"
-                onForgotPassword={() => setMode("forgot")}
-              />
-            )}
-            {mode === "register" && <RegisterForm key="register" />}
-            {mode === "forgot" && (
-              <ForgotPasswordForm
-                key="forgot"
-                onBackToLogin={() => setMode("login")}
-              />
-            )}
-          </AnimatePresence>
-        </div>
+            <AnimatePresence mode="wait">
+              {mode === "login" && (
+                <LoginForm
+                  key="login"
+                  onForgotPassword={() => setMode("forgot")}
+                />
+              )}
+              {mode === "register" && <RegisterForm key="register" />}
+              {mode === "forgot" && (
+                <ForgotPasswordForm
+                  key="forgot"
+                  onBackToLogin={() => setMode("login")}
+                />
+              )}
+            </AnimatePresence>
+          </div>
+        </main>
       </motion.div>
 
       <AuthBanner mode={isLogin ? "login" : "register"} onSwitch={setMode} />

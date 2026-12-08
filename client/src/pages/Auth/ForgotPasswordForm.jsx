@@ -1,12 +1,24 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { forgotPasswordRequest, resetPasswordRequest } from "../../services/authApi";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import {
+  forgotPasswordRequest,
+  resetPasswordRequest,
+} from "../../services/authApi";
+import {
+  Field,
+  SubmitButton,
+  Arrow,
+  toEnglishDigits,
+  faNum,
+} from "./AuthParts";
 
 function ForgotPasswordForm({ onBackToLogin }) {
+  const reduceMotion = useReducedMotion();
   const [step, setStep] = useState(1); // 1: شماره موبایل، 2: کد + رمز جدید
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
@@ -39,17 +51,30 @@ function ForgotPasswordForm({ onBackToLogin }) {
     }
   };
 
+  const changeNumber = () => {
+    setError(null);
+    setCode("");
+    setStep(1);
+  };
+
   if (success) {
     return (
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center space-y-4">
-        <p className="font-body text-ink">رمز عبور با موفقیت تغییر کرد.</p>
-        <button
-          onClick={onBackToLogin}
-          className="w-full bg-ink text-paper font-body font-bold py-3.5 rounded-full hover:bg-blue transition-colors"
-        >
-          ورود به حساب کاربری
-        </button>
-      </motion.div>
+      <motion.form
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.3 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onBackToLogin();
+        }}
+        className="space-y-8"
+      >
+        <p className="font-body text-lg leading-8 text-ink">
+          رمز عبور شما تغییر کرد. حالا می‌توانید با رمز جدید وارد شوید.
+        </p>
+        <SubmitButton idle="ورود به حساب" />
+      </motion.form>
     );
   }
 
@@ -60,66 +85,126 @@ function ForgotPasswordForm({ onBackToLogin }) {
       exit={{ opacity: 0, x: -12 }}
       transition={{ duration: 0.3 }}
       onSubmit={step === 1 ? handleSendOtp : handleResetPassword}
-      className="space-y-5"
+      className="space-y-8"
     >
-      <button
-        type="button"
-        onClick={onBackToLogin}
-        className="text-sm font-body text-ink/50 hover:text-ink transition-colors"
-      >
-        ← بازگشت به ورود
-      </button>
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={onBackToLogin}
+          className="group inline-flex items-center gap-2 font-body text-xs text-ink/55 transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none"
+        >
+          <Arrow className="h-4 w-4 rotate-180 transition-transform duration-300 group-hover:translate-x-1" />
+          بازگشت به ورود
+        </button>
+        <span className="font-body text-xs tracking-[0.3em] text-ink/40 tabular-nums">
+          {faNum(step)} / {faNum(2)}
+        </span>
+      </div>
 
-      {step === 1 ? (
-        <div>
-          <label className="block font-body text-sm text-ink/70 mb-1.5">شماره موبایل</label>
-          <input
-            type="tel"
-            required
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="09xxxxxxxxx"
-            className="w-full border border-ink/15 rounded-xl px-4 py-3 font-body text-ink outline-none focus:border-blue transition-colors"
-            dir="ltr"
-          />
-        </div>
-      ) : (
-        <>
-          <p className="font-body text-sm text-ink/60">کد تایید به شماره {phone} ارسال شد.</p>
-          <div>
-            <label className="block font-body text-sm text-ink/70 mb-1.5">کد تایید</label>
-            <input
-              required
-              maxLength={6}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              className="w-full border border-ink/15 rounded-xl px-4 py-3 font-body text-ink outline-none focus:border-blue transition-colors tracking-widest text-center"
+      <AnimatePresence mode="wait" initial={false}>
+        {step === 1 ? (
+          <motion.div
+            key="step1"
+            initial={{ opacity: 0, x: reduceMotion ? 0 : 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: reduceMotion ? 0 : -12 }}
+            transition={{ duration: 0.25 }}
+          >
+            <Field
+              id="forgot-phone"
+              label="شماره موبایل"
+              type="tel"
               dir="ltr"
+              inputMode="numeric"
+              autoComplete="tel"
+              placeholder="09xxxxxxxxx"
+              value={phone}
+              onChange={(e) => setPhone(toEnglishDigits(e.target.value))}
             />
-          </div>
-          <div>
-            <label className="block font-body text-sm text-ink/70 mb-1.5">رمز عبور جدید</label>
-            <input
-              type="password"
-              required
+          </motion.div>
+        ) : (
+          <motion.div
+            key="step2"
+            initial={{ opacity: 0, x: reduceMotion ? 0 : 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: reduceMotion ? 0 : -12 }}
+            transition={{ duration: 0.25 }}
+            className="s
+
+pace-y-8"
+          >
+            <p className="font-body text-sm leading-7 text-ink/60">
+              کد تأیید به شماره{" "}
+              <span dir="ltr" className="inline-block text-ink">
+                {phone}
+              </span>{" "}
+              ارسال شد.{" "}
+              <button
+                type="button"
+                onClick={changeNumber}
+                className="text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink focus-visible:decoration-ink focus-visible:outline-none"
+              >
+                تغییر شماره
+              </button>
+            </p>
+
+            <Field
+              id="forgot-code"
+              label="کد تأیید"
+              dir="ltr"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              placeholder="······"
+              inputClassName="text-center text-3xl tracking-[0.5em]"
+              value={code}
+              onChange={(e) =>
+                setCode(toEnglishDigits(e.target.value).replace(/\D/g, ""))
+              }
+            />
+
+            <Field
+              id="forgot-new-password"
+              label="رمز عبور جدید"
+              type={showPassword ? "text" : "password"}
+              dir="ltr"
+              autoComplete="new-password"
               minLength={6}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full border border-ink/15 rounded-xl px-4 py-3 font-body text-ink outline-none focus:border-blue transition-colors"
+              trailing={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  className="font-body text-xs text-ink/50 transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none"
+                >
+                  {showPassword ? "پنهان" : "نمایش"}
+                </button>
+              }
             />
-          </div>
-        </>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {error && <p className="text-sm font-body text-red-500">{error}</p>}
+      <AnimatePresence initial={false}>
+        {error && (
+          <motion.p
+            role="alert"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden font-body text-sm text-red-600"
+          >
+            {error}
+          </motion.p>
+        )}
+      </AnimatePresence>
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full bg-ink text-paper font-body font-bold py-3.5 rounded-full hover:bg-blue transition-colors disabled:opacity-50"
-      >
-        {loading ? "در حال ارسال..." : step === 1 ? "ارسال کد تایید" : "تغییر رمز عبور"}
-      </button>
+      <SubmitButton
+        loading={loading}
+        idle={step === 1 ? "ارسال کد تأیید" : "تغییر رمز عبور"}
+        busy={step === 1 ? "در حال ارسال…" : "در حال تغییر…"}
+      />
     </motion.form>
   );
 }
