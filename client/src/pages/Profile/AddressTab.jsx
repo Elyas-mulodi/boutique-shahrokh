@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { MapPin } from "lucide-react";
 import { saveAddress } from "../../services/userApi";
 import AddressForm from "../Checkout/AddressForm";
+import { Panel, FormMessage, SaveButton } from "./ProfileParts";
 
 const emptyAddress = {
   receiverName: "",
@@ -38,35 +38,26 @@ function AddressTab({ me, onUpdated }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-xl mx-auto">
-      {!me.defaultAddress && (
-        <div className="flex items-start gap-3 bg-ink/5 rounded-2xl p-4 mb-6">
-          <MapPin size={18} className="text-ink/40 mt-0.5 flex-shrink-0" />
-          <p className="font-body text-sm text-ink/60 leading-6">
-            هنوز آدرسی ثبت نکرده‌اید. آدرس را اینجا وارد کنید یا با اولین خرید، خودکار ذخیره می‌شود.
-          </p>
+    <form onSubmit={handleSubmit} className="max-w-2xl">
+      <Panel title="آدرس پیش‌فرض" description="سفارش‌های بعدی شما به همین آدرس ارسال می‌شود.">
+        {!me.defaultAddress && (
+          <div className="mb-6 flex items-start gap-3.5 rounded-2xl bg-paper p-4 ring-1 ring-ink/10">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/5">
+              <MapPin size={17} strokeWidth={1.5} className="text-ink/50" />
+            </span>
+            <p className="font-body text-sm leading-7 text-ink/60">
+              هنوز آدرسی ثبت نکرده‌اید. آدرس را اینجا وارد کنید یا با اولین خرید، خودکار ذخیره می‌شود.
+            </p>
+          </div>
+        )}
+
+        <AddressForm address={address} onChange={setAddress} />
+
+        <div className="mt-6 space-y-4">
+          <FormMessage message={message} />
+          <SaveButton saving={saving}>ذخیره آدرس</SaveButton>
         </div>
-      )}
-
-      <AddressForm address={address} onChange={setAddress} />
-
-      {message && (
-        <motion.p
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={`text-sm font-body mt-4 ${message.type === "success" ? "text-blue" : "text-red-500"}`}
-        >
-          {message.text}
-        </motion.p>
-      )}
-
-      <button
-        type="submit"
-        disabled={saving}
-        className="mt-6 bg-ink text-paper font-body font-bold px-8 py-3 rounded-full hover:bg-blue transition-colors disabled:opacity-40"
-      >
-        {saving ? "در حال ذخیره..." : "ذخیره آدرس"}
-      </button>
+      </Panel>
     </form>
   );
 }
