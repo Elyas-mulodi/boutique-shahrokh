@@ -8,6 +8,7 @@ import UserMd from "../User/UserMd.js";
 import { validateAndCalculate, claimCouponUse, releaseCouponUse } from "../Coupon/CouponCn.js";
 import { requestZarinpalPayment, verifyZarinpalPayment } from "../../Utils/zarinpal.js";
 import { escapeRegex, normalizeDigits, parseDate, toPositiveInt } from "../../Utils/text.js";
+import { resolveShippingForOrder } from "../Shipping/ShippingHelper.js";
 import env from "../../Config/env.js";
 
 const STATUS_LABELS = {
@@ -32,7 +33,7 @@ const TRANSITIONS = {
 import { calculateShipping } from "../../Config/shipping.js";
 
 export const createOrder = asyncHandler(async (req, res) => {
-  const { address, couponCode } = req.body;
+  const { address, couponCode, carrierId } = req.body;
 
   const cart = await CartMd.findOne({ user: req.user._id });
   if (!cart || cart.items.length === 0) {
@@ -64,6 +65,15 @@ export const createOrder = asyncHandler(async (req, res) => {
   }
 
   const rawAmount = orderItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  // هزینه‌ی ارسال همیشه سمت سرور و از روی شهر مقصد حساب می‌شود:
+  // شهر فروشگاه = پیک (هزینه‌ای اضافه نمی‌شود)، سایر شهرها = هزینه‌ی شرکت انتخابی
+  const shippingResult = await resolveShippingForOrder({
+    address,
+    carrierId,
+    subtotal: rawAmount,
+  });
+  if (!shippingResult.ok) throw ApiError.badRequest(shippingResult.message);
+  const shippingCost = shippingResult.cost;
 
   // کد تخفیف: اعتبارسنجی، بعد رزرو اتمیک یک بار استفاده (جلوگیری از عبور از سقف با درخواست‌های همزمان)
   let discountAmount = 0;
@@ -78,7 +88,6 @@ export const createOrder = asyncHandler(async (req, res) => {
     discountAmount = result.discountAmount;
   }
 
-  const { zone, cost: shippingCost } = calculateShipping(address.city);
   const payableAmount = rawAmount - discountAmount + shippingCost;
 
   let order;
@@ -91,7 +100,8 @@ export const createOrder = asyncHandler(async (req, res) => {
       couponCode: couponDoc?.code || null,
       discountAmount,
       shippingCost,
-      shippingZone: zone,
+      shippingZone: shippingResult.method.type === "courier" ? "mashhad" : "other",
+      shippingMethod: shippingResult.method,
     });
   } catch (err) {
     await releaseCouponUse(couponDoc?.code);
@@ -130,14 +140,6 @@ export const createOrder = asyncHandler(async (req, res) => {
   ).send(res);
 });
 
-// پیش‌نمایش هزینه ارسال برای صفحه Checkout
-export const getShippingQuote = asyncHandler(async (req, res) => {
-  const city = String(req.query.city || "").trim();
-  if (!city) throw ApiError.badRequest("شهر مقصد مشخص نشده است");
-
-  const { zone, cost, time } = calculateShipping(city);
-  new ApiResponse(200, { zone, cost, time }, "هزینه ارسال").send(res);
-});
 
 export const getMyOrders = asyncHandler(async (req, res) => {
   const orders = await OrderMd.find({ user: req.user._id }).sort({
@@ -334,7 +336,6 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
   ).send(res);
 });
 
-
 export async function markOrderPaidAndDeductStock(order, paymentRefId = null) {
   const session = await OrderMd.startSession();
 
@@ -393,9 +394,7 @@ export async function markOrderPaidAndDeductStock(order, paymentRefId = null) {
 
         if (!updated) {
           insufficientStock = true;
-          throw new Error(
-            `INSUFFICIENT_STOCK:${item.product}:${item.variantId}`
-          );
+          throw new Error(`INSUFFICIENT_STOCK:${item.product}:${item.variantId}`);
         }
 
         deductedFlags[`items.${i}.stockDeducted`] = true;
@@ -443,17 +442,13 @@ export async function markOrderPaidAndDeductStock(order, paymentRefId = null) {
     // فقط پس از موفقیت تراکنش، سبد خرید خالی شود
     if (result.success && !result.alreadyProcessed) {
       try {
-        await CartMd.updateOne(
-          { user: order.user },
-          { $set: { items: [] } }
-        );
+        await CartMd.updateOne({ user: order.user }, { $set: { items: [] } });
       } catch (err) {
         console.error("خطا در خالی کردن سبد خرید:", err.message);
       }
     }
 
     return result;
-
   } catch (err) {
     // تراکنش در صورت کمبود موجودی rollback شده؛
     // بنابراین هیچ محصولی به‌صورت ناقص از موجودی کم نشده است.
@@ -507,12 +502,10 @@ export async function markOrderPaidAndDeductStock(order, paymentRefId = null) {
       success: false,
       stockFailed: true,
     };
-
   } finally {
     await session.endSession();
   }
 }
-
 
 export const deleteMyOrder = asyncHandler(async (req, res) => {
   const order = await OrderMd.findOne({ _id: req.params.id, user: req.user._id });

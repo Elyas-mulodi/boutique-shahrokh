@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { getMe } from "../../services/userApi";
-import { createOrder, getShippingQuote } from "../../services/orderApi";
+import { createOrder } from "../../services/orderApi";
+import { getShippingConfig } from "../../services/shippingApi";
 import { fetchCart } from "../../redux/slices/cartSlice";
+import { resolveShipping } from "../../utils/shipping";
 import ErrorState from "../../components/ErrorState";
 import AddressForm from "./AddressForm";
 import CouponInput from "./CouponInput";
 import CheckoutSummary from "./CheckoutSummary";
-
+import ShippingMethodSection from "./ShippingMethodSection";
 const emptyAddress = {
   receiverName: "",
   receiverPhone: "",
@@ -44,9 +46,9 @@ function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
 
-  const [shipping, setShipping] = useState({ status: "idle", data: null });
-  const [shippingRetry, setShippingRetry] = useState(0);
-  const shippingRequest = useRef(0);
+  const [shippingConfig, setShippingConfig] = useState(null);
+  const [configRetry, setConfigRetry] = useState(0);
+  const [carrierId, setCarrierId] = useState("");
 
   useEffect(() => {
     dispatch(fetchCart());
@@ -62,31 +64,39 @@ function CheckoutPage() {
       .catch(() => {});
   }, [dispatch]);
 
-  // با تغییر شهر، هزینه ارسال از بک‌اند پرسیده میشه (با تاخیر کوتاه تا با هر حرف درخواست نره)
+  // تنظیمات ارسال (شهر فروشگاه، پیام پیک، شرکت‌های حمل) یک‌بار گرفته می‌شود؛ محاسبه سمت کلاینت است
   useEffect(() => {
-    const city = address.city.trim();
+    getShippingConfig()
+      .then((res) => setShippingConfig(res.data.data))
+      .catch(() => setShippingConfig(null));
+  }, [configRetry]);
 
-    if (city.length < 2) {
-      setShipping({ status: "idle", data: null });
-      return;
-    }
+  const subtotal = useMemo(
+    () => items.reduce((sum, i) => sum + i.price * i.quantity, 0),
+    [items],
+  );
 
-    setShipping({ status: "loading", data: null });
-    const id = ++shippingRequest.current;
+  // اگر فقط یک شرکت فعال است خودکار انتخاب می‌شود؛ با تغییر شهر، انتخاب نامعتبر پاک می‌شود
+  useEffect(() => {
+    const list = shippingConfig?.carriers ?? [];
+    if (list.length === 1) setCarrierId(list[0]._id);
+    else setCarrierId((prev) => (list.some((c) => c._id === prev) ? prev : ""));
+  }, [shippingConfig, address.province, address.city]);
 
-    const timer = setTimeout(async () => {
-      try {
-        const res = await getShippingQuote(city);
-        if (id !== shippingRequest.current) return; // پاسخ کهنه
-        setShipping({ status: "succeeded", data: res.data.data });
-      } catch {
-        if (id !== shippingRequest.current) return;
-        setShipping({ status: "failed", data: null });
-      }
-    }, 400);
+  const shippingInfo = useMemo(
+    () =>
+      resolveShipping({
+        config: shippingConfig,
+        province: address.province,
+        city: address.city,
+        carrierId,
+        subtotal,
+      }),
+    [shippingConfig, address.province, address.city, carrierId, subtotal],
+  );
 
-    return () => clearTimeout(timer);
-  }, [address.city, shippingRetry]);
+  const shippingReady =
+    shippingInfo.kind === "courier" || shippingInfo.kind === "carrier";
 
   const handleToggleDefault = (checked) => {
     setUseDefaultAddress(checked);
@@ -95,10 +105,23 @@ function CheckoutPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!shippingReady) {
+      setSubmitError(
+        shippingInfo.kind === "choose"
+          ? "لطفاً روش ارسال را انتخاب کنید."
+          : "ارسال به شهر انتخاب‌شده ممکن نیست؛ شهر دیگری را وارد کنید.",
+      );
+      return;
+    }
+
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const res = await createOrder({ address, couponCode: coupon?.code });
+      const res = await createOrder({
+        address,
+        couponCode: coupon?.code,
+        ...(shippingInfo.kind === "carrier" ? { carrierId } : {}),
+      });
       window.location.href = res.data.data.paymentUrl;
     } catch (err) {
       const data = err?.response?.data;
@@ -108,6 +131,8 @@ function CheckoutPage() {
       setSubmitting(false);
     }
   };
+
+  const retryConfig = useCallback(() => setConfigRetry((n) => n + 1), []);
 
   if (cartStatus === "loading" || cartStatus === "idle")
     return <CheckoutSkeleton />;
@@ -167,6 +192,16 @@ function CheckoutPage() {
             <AddressForm address={address} onChange={setAddress} />
           </div>
 
+          {/* بعد از آدرس: روش و هزینه‌ی ارسال بر اساس شهر مقصد */}
+          <ShippingMethodSection
+            config={shippingConfig}
+            info={shippingInfo}
+            subtotal={subtotal}
+            carrierId={carrierId}
+            onSelect={setCarrierId}
+            onRetry={retryConfig}
+          />
+
           <div className="bg-ink/5 rounded-2xl p-6">
             <h2 className="font-heading font-bold text-ink mb-4">کد تخفیف</h2>
             <CouponInput
@@ -185,8 +220,7 @@ function CheckoutPage() {
             <CheckoutSummary
               items={items}
               discountAmount={coupon?.discountAmount || 0}
-              shipping={shipping}
-              onRetryShipping={() => setShippingRetry((n) => n + 1)}
+              shippingInfo={shippingInfo}
             />
 
             {submitError && (
@@ -197,7 +231,7 @@ function CheckoutPage() {
 
             <button
               type="submit"
-              disabled={submitting || shipping.status !== "succeeded"}
+              disabled={submitting || !shippingReady}
               className="w-full mt-6 bg-ink text-paper font-body font-bold py-3.5 rounded-full hover:bg-blue transition-colors disabled:opacity-50"
             >
               {submitting ? "در حال انتقال به درگاه..." : "پرداخت و ثبت سفارش"}

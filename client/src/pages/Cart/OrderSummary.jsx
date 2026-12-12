@@ -17,14 +17,24 @@ function OrderSummary({ items }) {
           <span>جمع جزء</span>
           <span>{total.toLocaleString("fa-IR")} تومان</span>
         </div>
+        <div className="flex justify-between gap-3 text-ink/60">
+          <span className="shrink-0">هزینه ارسال</span>
+          <span className="text-xs text-ink/40 text-end">
+            در مرحله‌ی بعد، بر اساس شهر مقصد
+          </span>
+        </div>
       </div>
 
       <div className="border-t border-ink/10 my-4" />
 
       <div className="flex justify-between font-heading font-bold text-ink text-base">
-        <span>مبلغ قابل پرداخت</span>
+        <span>جمع کالاها</span>
         <span>{total.toLocaleString("fa-IR")} تومان</span>
       </div>
+      <p className="mt-2 text-xs leading-6 text-ink/40">
+        هزینه‌ی ارسال و مبلغ نهایی بعد از وارد کردن آدرس در مرحله‌ی تکمیل خرید
+        مشخص می‌شود.
+      </p>
 
       <Link
         to="/checkout"

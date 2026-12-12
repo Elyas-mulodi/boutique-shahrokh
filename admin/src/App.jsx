@@ -18,6 +18,8 @@ import UserDetailPage from "./pages/Users/UserDetailPage";
 import UsersPage from "./pages/Users/UsersPage";
 import CouponsPage from "./pages/Coupons/CouponsPage";
 import BannersPage from "./pages/Banners/Bannerspage";
+import ShippingPage from "./pages/Shipping/ShippingPage";
+
 
 function App() {
   return (
@@ -42,6 +44,7 @@ function App() {
             <Route path="users/:id" element={<UserDetailPage />} />{" "}
             <Route path="coupons" element={<CouponsPage />} />
             <Route path="banners" element={<BannersPage />} />
+            <Route path="shipping" element={<ShippingPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Route>

@@ -1,4 +1,14 @@
-import { LayoutDashboard, TrendingUp, ShoppingBag,Image, Shirt, LayoutGrid, Users, Ticket } from "lucide-react";
+import {
+  LayoutDashboard,
+  TrendingUp,
+  ShoppingBag,
+  Image,
+  Shirt,
+  LayoutGrid,
+  Users,
+  Ticket,
+  Truck
+} from "lucide-react";
 
 export const NAV_ITEMS = [
   { to: "/", label: "داشبورد", icon: LayoutDashboard, end: true },
@@ -9,4 +19,5 @@ export const NAV_ITEMS = [
   { to: "/users", label: "کاربران", icon: Users },
   { to: "/banners", label: "بنرها", icon: Image },
   { to: "/coupons", label: "کدهای تخفیف", icon: Ticket },
+  { to: "/shipping", label: "ارسال", icon: Truck },
 ];

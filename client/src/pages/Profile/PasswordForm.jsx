@@ -1,34 +1,33 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { Eye, EyeOff } from "lucide-react";
 import { changePassword } from "../../services/userApi";
+import { SoftField, FormMessage, SaveButton } from "./ProfileParts";
 
-function PasswordField({ label, value, onChange, autoComplete, hint }) {
+function PasswordField({ id, label, value, onChange, autoComplete, hint, error }) {
   const [visible, setVisible] = useState(false);
 
   return (
-    <div>
-      <label className="block font-body text-sm text-ink/70 mb-1.5">{label}</label>
-      <div className="relative">
-        <input
-          type={visible ? "text" : "password"}
-          required
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          autoComplete={autoComplete}
-          className="w-full border border-ink/15 rounded-xl pr-4 pl-11 py-3 font-body text-ink outline-none focus:border-blue transition-colors"
-        />
+    <SoftField
+      id={id}
+      label={label}
+      type={visible ? "text" : "password"}
+      dir="ltr"
+      value={value}
+      onChange={onChange}
+      autoComplete={autoComplete}
+      hint={hint}
+      error={error}
+      trailing={
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "پنهان‌کردن رمز" : "نمایش رمز"}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-ink/40 hover:text-ink transition-colors"
+          className="flex h-8 w-8 items-center justify-center rounded-full text-ink/40 transition-colors hover:bg-ink/5 hover:text-ink focus-visible:text-ink focus-visible:outline-none"
         >
-          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+          {visible ? <EyeOff size={17} strokeWidth={1.5} /> : <Eye size={17} strokeWidth={1.5} />}
         </button>
-      </div>
-      {hint && <p className="font-body text-xs text-ink/40 mt-1.5">{hint}</p>}
-    </div>
+      }
+    />
   );
 }
 
@@ -39,6 +38,7 @@ function PasswordForm() {
 
   const set = (field) => (value) => setForm((f) => ({ ...f, [field]: value }));
   const canSubmit = form.current && form.next.length >= 6 && form.confirm;
+  const mismatch = form.confirm.length > 0 && form.confirm !== form.next;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -68,12 +68,14 @@ function PasswordForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <PasswordField
+        id="pw-current"
         label="رمز عبور فعلی"
         value={form.current}
         onChange={set("current")}
         autoComplete="current-password"
       />
       <PasswordField
+        id="pw-next"
         label="رمز عبور جدید"
         value={form.next}
         onChange={set("next")}
@@ -81,29 +83,19 @@ function PasswordForm() {
         hint="حداقل ۶ کاراکتر"
       />
       <PasswordField
+        id="pw-confirm"
         label="تکرار رمز عبور جدید"
         value={form.confirm}
         onChange={set("confirm")}
         autoComplete="new-password"
+        error={mismatch ? "تکرار رمز با رمز جدید یکسان نیست" : undefined}
       />
 
-      {message && (
-        <motion.p
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={`text-sm font-body ${message.type === "success" ? "text-blue" : "text-red-500"}`}
-        >
-          {message.text}
-        </motion.p>
-      )}
+      <FormMessage message={message} />
 
-      <button
-        type="submit"
-        disabled={saving || !canSubmit}
-        className="bg-ink text-paper font-body font-bold px-8 py-3 rounded-full hover:bg-blue transition-colors disabled:opacity-40"
-      >
-        {saving ? "در حال ذخیره..." : "تغییر رمز عبور"}
-      </button>
+      <SaveButton saving={saving} disabled={!canSubmit}>
+        تغییر رمز عبور
+      </SaveButton>
     </form>
   );
 }

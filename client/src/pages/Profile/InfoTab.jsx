@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useDispatch } from "react-redux";
-import { motion } from "framer-motion";
+import { Lock } from "lucide-react";
 import { updateMe } from "../../services/userApi";
 import { updateUser } from "../../redux/slices/authSlice";
 import PasswordForm from "./PasswordForm";
+import { Panel, SoftField, FormMessage, SaveButton } from "./ProfileParts";
 
 function InfoTab({ me, onUpdated }) {
   const dispatch = useDispatch();
@@ -35,52 +36,33 @@ function InfoTab({ me, onUpdated }) {
   };
 
   return (
-    <div className="max-w-md mx-auto space-y-10">
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div>
-          <label className="block font-body text-sm text-ink/70 mb-1.5">نام کامل</label>
-          <input
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full border border-ink/15 rounded-xl px-4 py-3 font-body text-ink outline-none focus:border-blue transition-colors"
-          />
-        </div>
+    <div className="max-w-xl space-y-6">
+      <Panel title="اطلاعات شخصی" description="نامی که در سفارش‌ها و حساب شما نمایش داده می‌شود.">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <SoftField id="info-name" label="نام کامل" value={name} onChange={setName} autoComplete="name" />
 
-        <div>
-          <label className="block font-body text-sm text-ink/70 mb-1.5">شماره موبایل</label>
-          <input
+          <SoftField
+            id="info-phone"
+            label="شماره موبایل"
             value={me.phone}
-            disabled
             dir="ltr"
-            className="w-full border border-ink/10 rounded-xl px-4 py-3 font-body text-ink/50 bg-ink/5 cursor-not-allowed"
+            disabled
+            required={false}
+            leading={<Lock size={16} strokeWidth={1.5} />}
+            hint="شماره موبایل قابل تغییر نیست."
           />
-          <p className="font-body text-xs text-ink/40 mt-1.5">شماره موبایل قابل تغییر نیست.</p>
-        </div>
 
-        {message && (
-          <motion.p
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            className={`text-sm font-body ${message.type === "success" ? "text-blue" : "text-red-500"}`}
-          >
-            {message.text}
-          </motion.p>
-        )}
+          <FormMessage message={message} />
 
-        <button
-          type="submit"
-          disabled={saving || unchanged}
-          className="bg-ink text-paper font-body font-bold px-8 py-3 rounded-full hover:bg-blue transition-colors disabled:opacity-40"
-        >
-          {saving ? "در حال ذخیره..." : "ذخیره تغییرات"}
-        </button>
-      </form>
+          <SaveButton saving={saving} disabled={unchanged}>
+            ذخیره تغییرات
+          </SaveButton>
+        </form>
+      </Panel>
 
-      <div className="border-t border-ink/10 pt-8">
-        <h3 className="font-heading font-bold text-ink mb-5">تغییر رمز عبور</h3>
+      <Panel title="تغییر رمز عبور" description="برای امنیت بیشتر، رمز را هر چند وقت یک‌بار عوض کنید.">
         <PasswordForm />
-      </div>
+      </Panel>
     </div>
   );
 }
