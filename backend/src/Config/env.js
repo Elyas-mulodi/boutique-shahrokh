@@ -30,6 +30,8 @@ const env = {
   CLIENT_URL: process.env.CLIENT_URL || "http://localhost:5173",
   ADMIN_URL: process.env.ADMIN_URL || "http://localhost:5174",
   PUBLIC_URL: process.env.PUBLIC_URL || `http://localhost:${port}`,
+
+  LIMOSMS_API_KEY: process.env.LIMOSMS_API_KEY,
 };
 
 const problems = [];
@@ -43,13 +45,18 @@ if (!["toman", "rial"].includes(env.ZARINPAL_AMOUNT_UNIT)) {
 }
 
 if (isProduction) {
-  if (!env.JWT_SECRET || env.JWT_SECRET.length < 32 || env.JWT_SECRET === "change_this_secret") {
-    problems.push("JWT_SECRET در production باید حداقل ۳۲ کاراکتر و تصادفی باشد");
-  }
-  if (!env.KAVENEGAR_API_KEY || !env.KAVENEGAR_OTP_TEMPLATE) {
+  if (
+    !env.JWT_SECRET ||
+    env.JWT_SECRET.length < 32 ||
+    env.JWT_SECRET === "change_this_secret"
+  ) {
     problems.push(
-      "تنظیمات پیامک (KAVENEGAR_API_KEY و KAVENEGAR_OTP_TEMPLATE) در production الزامی است"
+      "JWT_SECRET در production باید حداقل ۳۲ کاراکتر و تصادفی باشد"
     );
+  }
+
+  if (!env.LIMOSMS_API_KEY) {
+    problems.push("LIMOSMS_API_KEY در production الزامی است");
   }
 }
 

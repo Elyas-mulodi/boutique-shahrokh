@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import asyncHandler from "../../Utils/asyncHandler.js";
 import ApiResponse from "../../Utils/ApiResponse.js";
 import ApiError from "../../Utils/ApiError.js";
@@ -6,10 +5,10 @@ import OrderMd from "./OrderMd.js";
 import CartMd from "../Cart/CartMd.js";
 import ProductMd from "../Product/ProductMd.js";
 import UserMd from "../User/UserMd.js";
-import CouponMd from "../Coupon/CouponMd.js";
 import { validateAndCalculate, claimCouponUse, releaseCouponUse } from "../Coupon/CouponCn.js";
 import { requestZarinpalPayment, verifyZarinpalPayment } from "../../Utils/zarinpal.js";
 import { escapeRegex, normalizeDigits, parseDate, toPositiveInt } from "../../Utils/text.js";
+import { resolveShippingForOrder } from "../Shipping/ShippingHelper.js";
 import env from "../../Config/env.js";
 
 const STATUS_LABELS = {
@@ -34,7 +33,7 @@ const TRANSITIONS = {
 import { calculateShipping } from "../../Config/shipping.js";
 
 export const createOrder = asyncHandler(async (req, res) => {
-  const { address, couponCode } = req.body;
+  const { address, couponCode, carrierId } = req.body;
 
   const cart = await CartMd.findOne({ user: req.user._id });
   if (!cart || cart.items.length === 0) {
@@ -66,6 +65,15 @@ export const createOrder = asyncHandler(async (req, res) => {
   }
 
   const rawAmount = orderItems.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  // هزینه‌ی ارسال همیشه سمت سرور و از روی شهر مقصد حساب می‌شود:
+  // شهر فروشگاه = پیک (هزینه‌ای اضافه نمی‌شود)، سایر شهرها = هزینه‌ی شرکت انتخابی
+  const shippingResult = await resolveShippingForOrder({
+    address,
+    carrierId,
+    subtotal: rawAmount,
+  });
+  if (!shippingResult.ok) throw ApiError.badRequest(shippingResult.message);
+  const shippingCost = shippingResult.cost;
 
   // کد تخفیف: اعتبارسنجی، بعد رزرو اتمیک یک بار استفاده (جلوگیری از عبور از سقف با درخواست‌های همزمان)
   let discountAmount = 0;
@@ -80,7 +88,6 @@ export const createOrder = asyncHandler(async (req, res) => {
     discountAmount = result.discountAmount;
   }
 
-  const { zone, cost: shippingCost } = calculateShipping(address.city);
   const payableAmount = rawAmount - discountAmount + shippingCost;
 
   let order;
@@ -93,7 +100,8 @@ export const createOrder = asyncHandler(async (req, res) => {
       couponCode: couponDoc?.code || null,
       discountAmount,
       shippingCost,
-      shippingZone: zone,
+      shippingZone: shippingResult.method.type === "courier" ? "mashhad" : "other",
+      shippingMethod: shippingResult.method,
     });
   } catch (err) {
     await releaseCouponUse(couponDoc?.code);
@@ -132,14 +140,6 @@ export const createOrder = asyncHandler(async (req, res) => {
   ).send(res);
 });
 
-// پیش‌نمایش هزینه ارسال برای صفحه Checkout
-export const getShippingQuote = asyncHandler(async (req, res) => {
-  const city = String(req.query.city || "").trim();
-  if (!city) throw ApiError.badRequest("شهر مقصد مشخص نشده است");
-
-  const { zone, cost, time } = calculateShipping(city);
-  new ApiResponse(200, { zone, cost, time }, "هزینه ارسال").send(res);
-});
 
 export const getMyOrders = asyncHandler(async (req, res) => {
   const orders = await OrderMd.find({ user: req.user._id }).sort({
@@ -336,63 +336,175 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
   ).send(res);
 });
 
-/**
- * بعد از تایید پرداخت توسط PaymentCn صدا زده میشه. بدون نیاز به transaction.
- * ۱. سفارش اتمیک «پرداخت‌شده» علامت می‌خوره (callback تکراری بی‌اثره)
- * ۲. موجودی هر آیتم با شرط کافی‌بودن کم میشه و برای هر آیتم ثبت میشه
- * ۳. اگه موجودی یه آیتم کافی نبود، سفارش پرداخت‌شده می‌مونه و برای رسیدگی ادمین علامت می‌خوره
- */
 export async function markOrderPaidAndDeductStock(order, paymentRefId = null) {
-  const claimed = await OrderMd.findOneAndUpdate(
-    { _id: order._id, paymentStatus: { $ne: "paid" } },
-    {
-      $set: {
-        paymentStatus: "paid",
-        status: "processing",
-        paidAt: new Date(),
-        ...(paymentRefId && { paymentRefId }),
-      },
-      $push: { statusHistory: { status: "processing", at: new Date() } },
-    },
-    { new: true }
-  );
+  const session = await OrderMd.startSession();
 
-  if (!claimed) return { success: true, alreadyProcessed: true };
+  let result = {
+    success: false,
+    alreadyProcessed: false,
+    stockFailed: false,
+  };
 
-  const deductedFlags = {};
-  let stockFailed = false;
-
-  for (let i = 0; i < claimed.items.length; i += 1) {
-    const item = claimed.items[i];
-
-    const updated = await ProductMd.findOneAndUpdate(
-      {
-        _id: item.product,
-        variants: { $elemMatch: { _id: item.variantId, stock: { $gte: item.quantity } } },
-      },
-      { $inc: { "variants.$.stock": -item.quantity } }
-    );
-
-    if (updated) {
-      deductedFlags[`items.${i}.stockDeducted`] = true;
-    } else {
-      stockFailed = true;
-      console.error(`⚠️ موجودی کافی نبود: سفارش ${claimed._id} - محصول ${item.product}`);
-    }
-  }
-
-  await OrderMd.updateOne(
-    { _id: claimed._id },
-    { $set: { ...deductedFlags, stockDeducted: true, stockDeductionFailed: stockFailed } }
-  );
+  let insufficientStock = false;
 
   try {
-    await CartMd.updateOne({ user: claimed.user }, { items: [] });
-  } catch (err) {
-    console.error(`خطا در خالی‌کردن سبد کاربر ${claimed.user}:`, err.message);
-  }
+    await session.withTransaction(async () => {
+      // سفارش را از دیتابیس بخوان؛ به اطلاعات قدیمی order اعتماد نکن
+      const currentOrder = await OrderMd.findById(order._id).session(session);
 
-  return { success: !stockFailed, stockFailed };
+      if (!currentOrder) {
+        throw new Error("سفارش پیدا نشد");
+      }
+
+      if (currentOrder.paymentStatus === "paid") {
+        result = {
+          success: true,
+          alreadyProcessed: true,
+          stockFailed: Boolean(currentOrder.stockDeductionFailed),
+        };
+        return;
+      }
+
+      const deductedFlags = {};
+
+      // کسر موجودی تمام آیتم‌ها در یک تراکنش
+      for (let i = 0; i < currentOrder.items.length; i += 1) {
+        const item = currentOrder.items[i];
+
+        const updated = await ProductMd.findOneAndUpdate(
+          {
+            _id: item.product,
+            variants: {
+              $elemMatch: {
+                _id: item.variantId,
+                stock: { $gte: item.quantity },
+              },
+            },
+          },
+          {
+            $inc: {
+              "variants.$.stock": -item.quantity,
+            },
+          },
+          {
+            session,
+            returnDocument: "after",
+          }
+        );
+
+        if (!updated) {
+          insufficientStock = true;
+          throw new Error(`INSUFFICIENT_STOCK:${item.product}:${item.variantId}`);
+        }
+
+        deductedFlags[`items.${i}.stockDeducted`] = true;
+      }
+
+      const now = new Date();
+
+      const updateData = {
+        paymentStatus: "paid",
+        status: "processing",
+        paidAt: now,
+        stockDeducted: true,
+        stockDeductionFailed: false,
+        ...deductedFlags,
+      };
+
+      if (paymentRefId) {
+        updateData.paymentRefId = paymentRefId;
+      }
+
+      await OrderMd.updateOne(
+        {
+          _id: currentOrder._id,
+          paymentStatus: { $ne: "paid" },
+        },
+        {
+          $set: updateData,
+          $push: {
+            statusHistory: {
+              status: "processing",
+              at: now,
+            },
+          },
+        },
+        { session }
+      );
+
+      result = {
+        success: true,
+        alreadyProcessed: false,
+        stockFailed: false,
+      };
+    });
+
+    // فقط پس از موفقیت تراکنش، سبد خرید خالی شود
+    if (result.success && !result.alreadyProcessed) {
+      try {
+        await CartMd.updateOne({ user: order.user }, { $set: { items: [] } });
+      } catch (err) {
+        console.error("خطا در خالی کردن سبد خرید:", err.message);
+      }
+    }
+
+    return result;
+  } catch (err) {
+    // تراکنش در صورت کمبود موجودی rollback شده؛
+    // بنابراین هیچ محصولی به‌صورت ناقص از موجودی کم نشده است.
+    if (!insufficientStock && !err.message.startsWith("INSUFFICIENT_STOCK:")) {
+      throw err;
+    }
+
+    console.error("موجودی کافی برای سفارش نیست:", order._id, err.message);
+
+    // پرداخت را ثبت کن، اما مشخص کن که موجودی نیاز به رسیدگی دارد.
+    const now = new Date();
+
+    const updateData = {
+      paymentStatus: "paid",
+      status: "processing",
+      paidAt: now,
+      stockDeducted: false,
+      stockDeductionFailed: true,
+    };
+
+    if (paymentRefId) {
+      updateData.paymentRefId = paymentRefId;
+    }
+
+    const claimed = await OrderMd.findOneAndUpdate(
+      {
+        _id: order._id,
+        paymentStatus: { $ne: "paid" },
+      },
+      {
+        $set: updateData,
+        $push: {
+          statusHistory: {
+            status: "processing",
+            at: now,
+          },
+        },
+      },
+      { returnDocument: "after" }
+    );
+
+    if (!claimed) {
+      return {
+        success: true,
+        alreadyProcessed: true,
+        stockFailed: true,
+      };
+    }
+
+    return {
+      success: false,
+      stockFailed: true,
+    };
+  } finally {
+    await session.endSession();
+  }
 }
 
 export const deleteMyOrder = asyncHandler(async (req, res) => {
