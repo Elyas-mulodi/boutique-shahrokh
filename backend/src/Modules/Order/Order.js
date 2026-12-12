@@ -10,7 +10,6 @@ router.use(protect);
 
 router.post("/", validate(createOrderSchema), OrderCn.createOrder);
 router.get("/my", OrderCn.getMyOrders);
-router.get("/shipping-quote", OrderCn.getShippingQuote);
 
 router.get("/", authorize("admin"), OrderCn.listAllOrders);
 router.get("/:id", OrderCn.getOrderById);

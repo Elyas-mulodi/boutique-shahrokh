@@ -5,6 +5,7 @@ import { formatNumber } from "../../utils/format";
 function LabelSheet({ order }) {
   const { address } = order;
   const quantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const method = order.shippingMethod;
 
   return (
     <div className="border-2 border-black p-4 text-black">
@@ -16,10 +17,24 @@ function LabelSheet({ order }) {
         </p>
       </div>
 
+      {method && (
+        <div className="mt-3 rounded border border-black px-2 py-1.5 text-xs font-bold leading-5">
+          {method.type === "courier" ? (
+            <>ارسال با پیک — هزینه‌ی پیک درب منزل با گیرنده است</>
+          ) : (
+            <>ارسال با {method.carrierName}</>
+          )}
+        </div>
+      )}
+
       <div className="py-4">
         <p className="mb-2 text-xs font-bold">گیرنده</p>
         <p className="text-xl font-bold leading-8">{address.receiverName}</p>
-        <p className="mt-1 text-base font-bold" dir="ltr" style={{ textAlign: "right" }}>
+        <p
+          className="mt-1 text-base font-bold"
+          dir="ltr"
+          style={{ textAlign: "right" }}
+        >
           {address.receiverPhone}
         </p>
         <p className="mt-3 text-sm leading-7">
@@ -34,7 +49,8 @@ function LabelSheet({ order }) {
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black pt-3 text-xs">
         <span>
-          سفارش <span dir="ltr">#{orderCode(order._id)}</span> • {formatNumber(quantity)} عدد
+          سفارش <span dir="ltr">#{orderCode(order._id)}</span> •{" "}
+          {formatNumber(quantity)} عدد
         </span>
         {order.trackingCode && (
           <span>

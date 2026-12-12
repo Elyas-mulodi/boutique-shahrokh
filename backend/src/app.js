@@ -22,6 +22,8 @@ import CouponRoutes from "./Modules/Coupon/Coupon.js";
 import MediaRoutes from "./Modules/Media/Media.js";
 import DashboardRoutes from "./Modules/Dashboard/Dashboard.js";
 import BannerRouter from "./Modules/Banner/Banner.js"
+import shippingRoutes from "./Modules/Shipping/Shipping.js";
+
 
 const app = express();
 
@@ -92,6 +94,7 @@ app.use("/api/v1/coupons", CouponRoutes);
 app.use("/api/v1/media", MediaRoutes);
 app.use("/api/v1/banners", BannerRouter);
 app.use("/api/v1/dashboard", DashboardRoutes);
+app.use("/api/v1/shipping", shippingRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

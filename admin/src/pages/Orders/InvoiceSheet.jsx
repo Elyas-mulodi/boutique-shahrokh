@@ -8,6 +8,7 @@ function InvoiceSheet({ order }) {
   const shipping = order.shippingCost || 0;
   const other = order.totalAmount - (itemsTotal - discount + shipping);
   const { address } = order;
+  const method = order.shippingMethod;
 
   return (
     <div className="p-8 text-sm text-black print:p-0">
@@ -90,11 +91,23 @@ function InvoiceSheet({ order }) {
             <span>- {formatToman(discount)}</span>
           </div>
         )}
-        {shipping > 0 && (
+        {method?.type === "courier" ? (
           <div className="flex justify-between">
-            <span>هزینه ارسال</span>
-            <span>{formatToman(shipping)}</span>
+            <span>هزینه ارسال (پیک)</span>
+            <span>هنگام تحویل</span>
           </div>
+        ) : method?.type === "carrier" ? (
+          <div className="flex justify-between">
+            <span>هزینه ارسال ({method.carrierName})</span>
+            <span>{shipping > 0 ? formatToman(shipping) : "رایگان"}</span>
+          </div>
+        ) : (
+          shipping > 0 && (
+            <div className="flex justify-between">
+              <span>هزینه ارسال</span>
+              <span>{formatToman(shipping)}</span>
+            </div>
+          )
         )}
         {other !== 0 && (
           <div className="flex justify-between">
@@ -106,6 +119,11 @@ function InvoiceSheet({ order }) {
           <span>مبلغ نهایی</span>
           <span>{formatToman(order.totalAmount)}</span>
         </div>
+        {method?.type === "courier" && (
+          <p className="pt-1 text-xs leading-5 text-black/60">
+            مبلغ نهایی شامل هزینه‌ی پیک نیست؛ هزینه‌ی پیک هنگام تحویل درب منزل پرداخت می‌شود.
+          </p>
+        )}
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-black/20 pt-4 text-xs">

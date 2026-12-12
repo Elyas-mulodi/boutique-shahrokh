@@ -9,6 +9,7 @@ import { OrderStatusBadge, PaymentBadge } from "./OrderBadges";
 import OrderActions from "./OrderActions";
 import OrderItemsCard from "./OrderItemsCard";
 import OrderSummaryCard from "./OrderSummaryCard";
+import OrderShippingCard from "./OrderShippingCard";
 import OrderCustomerCard from "./OrderCustomerCard";
 import OrderPaymentCard from "./OrderPaymentCard";
 import OrderTimeline from "./OrderTimeline";
@@ -129,6 +130,7 @@ function OrderDetailPage() {
         </div>
         <div className="space-y-6">
           <OrderSummaryCard order={order} />
+          <OrderShippingCard order={order} />
           <OrderCustomerCard order={order} />
           <OrderPaymentCard order={order} />
         </div>

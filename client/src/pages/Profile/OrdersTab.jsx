@@ -6,14 +6,33 @@ import { getMyOrders, deleteOrder } from "../../services/orderApi";
 import ErrorState from "../../components/ErrorState";
 
 const statusMap = {
-  pending_payment: { label: "در انتظار پرداخت", className: "bg-ink/5 text-ink/70", dot: "bg-ink/40" },
-  processing: { label: "در حال پردازش", className: "bg-blue/10 text-blue", dot: "bg-blue" },
-  shipped: { label: "ارسال شده", className: "bg-blue/10 text-blue", dot: "bg-blue" },
-  delivered: { label: "تحویل شده", className: "bg-ink text-paper", dot: "bg-paper" },
-  canceled: { label: "لغو شده", className: "bg-red-50 text-red-600", dot: "bg-red-500" },
+  pending_payment: {
+    label: "در انتظار پرداخت",
+    className: "bg-ink/5 text-ink/70",
+    dot: "bg-ink/40",
+  },
+  processing: {
+    label: "در حال پردازش",
+    className: "bg-blue/10 text-blue",
+    dot: "bg-blue",
+  },
+  shipped: {
+    label: "ارسال شده",
+    className: "bg-blue/10 text-blue",
+    dot: "bg-blue",
+  },
+  delivered: {
+    label: "تحویل شده",
+    className: "bg-ink text-paper",
+    dot: "bg-paper",
+  },
+  canceled: {
+    label: "لغو شده",
+    className: "bg-red-50 text-red-600",
+    dot: "bg-red-500",
+  },
 };
 
-/* مراحل نوار پیشرفت سفارش */
 const steps = ["pending_payment", "processing", "shipped", "delivered"];
 
 function OrdersSkeleton() {
@@ -43,9 +62,15 @@ function OrdersSkeleton() {
 
 function Thumb({ item, className }) {
   return (
-    <div className={`flex items-center justify-center overflow-hidden bg-ink/5 ${className}`}>
+    <div
+      className={`flex items-center justify-center overflow-hidden bg-ink/5 ${className}`}
+    >
       {item.image ? (
-        <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+        <img
+          src={item.image}
+          alt={item.name}
+          className="h-full w-full object-cover"
+        />
       ) : (
         <ImageOff size={16} className="text-ink/25" />
       )}
@@ -141,7 +166,9 @@ function OrderCard({ order, onDeleted }) {
             <p className="font-body text-xs text-ink/45">مبلغ کل</p>
             <p className="mt-0.5 font-heading text-base font-bold text-ink">
               {order.totalAmount.toLocaleString("fa-IR")}{" "}
-              <span className="font-body text-xs font-normal text-ink/50">تومان</span>
+              <span className="font-body text-xs font-normal text-ink/50">
+                تومان
+              </span>
             </p>
           </div>
         </div>
@@ -155,7 +182,10 @@ function OrderCard({ order, onDeleted }) {
             className="flex items-center gap-1.5 rounded-full bg-ink/5 px-4 py-2 font-body text-sm text-ink transition-colors hover:bg-ink hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue"
           >
             جزئیات سفارش
-            <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.2 }}>
+            <motion.span
+              animate={{ rotate: open ? 180 : 0 }}
+              transition={{ duration: 0.2 }}
+            >
               <ChevronDown size={16} strokeWidth={1.5} />
             </motion.span>
           </button>
@@ -163,7 +193,9 @@ function OrderCard({ order, onDeleted }) {
           {canDelete &&
             (confirming ? (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-body text-sm text-ink/70">این سفارش حذف شود؟</span>
+                <span className="font-body text-sm text-ink/70">
+                  این سفارش حذف شود؟
+                </span>
                 <button
                   type="button"
                   onClick={handleDelete}
@@ -192,7 +224,9 @@ function OrderCard({ order, onDeleted }) {
               </button>
             ))}
         </div>
-        {deleteError && <p className="mt-3 font-body text-sm text-red-600">{deleteError}</p>}
+        {deleteError && (
+          <p className="mt-3 font-body text-sm text-red-600">{deleteError}</p>
+        )}
       </div>
 
       {/* جزئیات */}
@@ -208,33 +242,73 @@ function OrderCard({ order, onDeleted }) {
             <div className="space-y-5 bg-ink/[0.03] p-5 md:p-6">
               <div className="space-y-4">
                 {order.items.map((item, i) => (
-                  <div key={i} className="flex items-center gap-3.5 font-body text-sm">
-                    <Thumb item={item} className="h-14 w-11 shrink-0 rounded-xl" />
+                  <div
+                    key={i}
+                    className="flex items-center gap-3.5 font-body text-sm"
+                  >
+                    <Thumb
+                      item={item}
+                      className="h-14 w-11 shrink-0 rounded-xl"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-ink">{item.name}</p>
                       <p className="mt-0.5 text-xs text-ink/50">
-                        سایز {item.size} • {item.color} • {item.quantity.toLocaleString("fa-IR")} عدد
+                        سایز {item.size} • {item.color} •{" "}
+                        {item.quantity.toLocaleString("fa-IR")} عدد
                       </p>
                     </div>
                     <span className="whitespace-nowrap text-ink">
-                      {(item.price * item.quantity).toLocaleString("fa-IR")} تومان
+                      {(item.price * item.quantity).toLocaleString("fa-IR")}{" "}
+                      تومان
                     </span>
                   </div>
                 ))}
               </div>
 
-              {(order.shippingCost > 0 || order.discountAmount > 0) && (
+              {(order.shippingMethod ||
+                order.shippingCost > 0 ||
+                order.discountAmount > 0) && (
                 <div className="space-y-2 border-t border-ink/10 pt-4">
-                  {order.shippingCost > 0 && (
-                    <div className="flex justify-between font-body text-sm text-ink/70">
-                      <span>هزینه ارسال</span>
-                      <span>{order.shippingCost.toLocaleString("fa-IR")} تومان</span>
+                  {order.shippingMethod?.type === "courier" ? (
+                    <div className="font-body text-sm text-ink/70">
+                      <div className="flex justify-between">
+                        <span>هزینه ارسال</span>
+                        <span>با پیک، هنگام تحویل</span>
+                      </div>
+                      {order.shippingMethod.message && (
+                        <p className="mt-1.5 text-xs leading-6 text-ink/50">
+                          {order.shippingMethod.message}
+                        </p>
+                      )}
                     </div>
+                  ) : order.shippingMethod?.type === "carrier" ? (
+                    <div className="flex justify-between font-body text-sm text-ink/70">
+                      <span>ارسال با {order.shippingMethod.carrierName}</span>
+                      <span>
+                        {order.shippingCost > 0
+                          ? `${order.shippingCost.toLocaleString("fa-IR")} تومان`
+                          : "رایگان"}
+                      </span>
+                    </div>
+                  ) : (
+                    order.shippingCost > 0 && (
+                      <div className="flex justify-between font-body text-sm text-ink/70">
+                        <span>هزینه ارسال</span>
+                        <span>
+                          {order.shippingCost.toLocaleString("fa-IR")} تومان
+                        </span>
+                      </div>
+                    )
                   )}
+
                   {order.discountAmount > 0 && (
                     <div className="flex justify-between font-body text-sm text-blue">
-                      <span>تخفیف {order.couponCode ? `(${order.couponCode})` : ""}</span>
-                      <span>- {order.discountAmount.toLocaleString("fa-IR")} تومان</span>
+                      <span>
+                        تخفیف {order.couponCode ? `(${order.couponCode})` : ""}
+                      </span>
+                      <span>
+                        - {order.discountAmount.toLocaleString("fa-IR")} تومان
+                      </span>
                     </div>
                   )}
                 </div>
@@ -250,12 +324,16 @@ function OrderCard({ order, onDeleted }) {
               )}
 
               <div className="border-t border-ink/10 pt-4">
-                <p className="mb-1.5 font-body text-xs text-ink/50">آدرس تحویل</p>
+                <p className="mb-1.5 font-body text-xs text-ink/50">
+                  آدرس تحویل
+                </p>
                 <p className="font-body text-sm leading-7 text-ink">
-                  {order.address.province}، {order.address.city}، {order.address.fullAddress}
+                  {order.address.province}، {order.address.city}،{" "}
+                  {order.address.fullAddress}
                 </p>
                 <p className="mt-1 font-body text-xs text-ink/50">
-                  {order.address.receiverName} • <span dir="ltr">{order.address.receiverPhone}</span> • کد پستی{" "}
+                  {order.address.receiverName} •{" "}
+                  <span dir="ltr">{order.address.receiverPhone}</span> • کد پستی{" "}
                   {order.address.postalCode}
                 </p>
               </div>
@@ -286,10 +364,14 @@ function OrdersTab() {
     fetchOrders();
   }, [fetchOrders]);
 
-  const handleDeleted = (id) => setOrders((list) => list.filter((o) => o._id !== id));
+  const handleDeleted = (id) =>
+    setOrders((list) => list.filter((o) => o._id !== id));
 
   if (status === "loading") return <OrdersSkeleton />;
-  if (status === "failed") return <ErrorState message="خطا در دریافت سفارش‌ها" onRetry={fetchOrders} />;
+  if (status === "failed")
+    return (
+      <ErrorState message="خطا در دریافت سفارش‌ها" onRetry={fetchOrders} />
+    );
 
   if (orders.length === 0) {
     return (
@@ -298,8 +380,12 @@ function OrdersTab() {
           <PackageOpen size={30} strokeWidth={1.25} className="text-ink/40" />
         </div>
         <div>
-          <p className="font-heading text-lg text-ink">هنوز سفارشی ثبت نکرده‌اید</p>
-          <p className="mt-1.5 font-body text-sm text-ink/50">اولین سفارش شما همین‌جا نمایش داده می‌شود.</p>
+          <p className="font-heading text-lg text-ink">
+            هنوز سفارشی ثبت نکرده‌اید
+          </p>
+          <p className="mt-1.5 font-body text-sm text-ink/50">
+            اولین سفارش شما همین‌جا نمایش داده می‌شود.
+          </p>
         </div>
         <Link
           to="/products"

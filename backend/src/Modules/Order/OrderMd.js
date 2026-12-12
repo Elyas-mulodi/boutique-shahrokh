@@ -2,6 +2,17 @@ import mongoose from "mongoose";
 
 const { Schema } = mongoose;
 
+const shippingMethodSchema = new Schema(
+  {
+    type: { type: String, enum: ["courier", "carrier"], required: true },
+    carrierId: { type: Schema.Types.ObjectId, default: null },
+    carrierName: { type: String, trim: true, maxlength: 60, default: null },
+    message: { type: String, trim: true, maxlength: 1000, default: null },
+    deliveryTime: { type: String, trim: true, maxlength: 60, default: null },
+  },
+  { _id: false }
+);
+
 const statusHistorySchema = new Schema(
   {
     status: { type: String, required: true },
@@ -71,6 +82,7 @@ const orderSchema = new Schema(
     discountAmount: { type: Number, default: 0 },
     shippingCost: { type: Number, default: 0, min: 0 },
     shippingZone: { type: String, enum: ["mashhad", "other"], default: null },
+    shippingMethod: { type: shippingMethodSchema, default: null },
     // اطلاعات درگاه زرین‌پال
     paymentAuthority: { type: String, index: true }, // کد Authority دریافتی از زرین‌پال
     paymentRefId: { type: String, default: null }, // کد رهگیری پرداخت موفق (RefID)
@@ -92,6 +104,9 @@ const orderSchema = new Schema(
 
 orderSchema.index({ createdAt: -1 });
 orderSchema.index({ paymentStatus: 1, status: 1, createdAt: -1 });
-orderSchema.index({ couponCode: 1 }, { partialFilterExpression: { couponCode: { $type: "string" } } });
+orderSchema.index(
+  { couponCode: 1 },
+  { partialFilterExpression: { couponCode: { $type: "string" } } }
+);
 
 export default mongoose.model("Order", orderSchema);
